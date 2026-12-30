@@ -13,6 +13,11 @@ name: Fetch launch schedule to KV
     - cron: "0 */6 * * *"
   workflow_dispatch: {} # manual "Run workflow" button — use this to test/verify before trusting the schedule
 
+# actions: write is only for the last step, which re-enables this workflow.
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   fetch-launches:
     runs-on: ubuntu-latest
@@ -31,3 +36,12 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
         run: node scripts/fetch-ll2-to-kv.mjs
+
+      # GitHub disables scheduled workflows after 60 days without repo activity
+      # (it stopped this one on 2026-12-25). Re-enabling resets that timer.
+      - name: Keep this schedule enabled
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/fetch-launches.yml/enable"
